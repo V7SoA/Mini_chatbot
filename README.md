@@ -1,123 +1,118 @@
-# Mini_chatbot
-A Python-based LLM chatbot with conversation history management, contextual responses, and configurable parameters.
-# Mini Chatbot 🤖
+# Mini Chatbot — FastAPI + Ollama
 
-Mini Chatbot is a lightweight AI-powered chatbot built using Python. It maintains recent conversation history to provide context-aware responses and demonstrates the core concepts behind modern LLM applications.
+A minimal Python chatbot API that connects to a locally running Ollama model through Ollama's OpenAI-compatible API. It demonstrates request validation, model invocation, system prompting, and short-term conversation context.
 
-This project was created to explore chatbot architecture, prompt engineering, message history management, and LLM integration.
+## Current status
 
----
+Local development project. It is **not cloud-deployable as configured** because the backend calls Ollama at `http://localhost:11434/v1`. In a hosted container, localhost refers to that container, not your personal computer. A hosted model endpoint or separately hosted Ollama service is required before deployment.
 
-## Features
+## Architecture
 
-- Interactive chatbot interface
-- Conversation history support
-- Context-aware responses
-- Message memory (last N messages)
-- Configurable model parameters
-- Clean and simple architecture
+```text
+Client
+  |
+  | POST /chat  { "message": "..." }
+  v
+FastAPI
+  |
+  | append message to process-wide history
+  | keep recent messages
+  v
+OpenAI-compatible Python client
+  |
+  | base_url = http://localhost:11434/v1
+  v
+Local Ollama server
+  |
+  | model = llama3.2
+  v
+Assistant response -> JSON
+```
 
----
-
-## Technologies Used
+## Technology
 
 - Python
-- OpenAI API / LLM API
-- JSON
-- Requests
+- FastAPI
+- Pydantic request validation
+- OpenAI Python SDK (used with Ollama's compatible endpoint)
+- Ollama
+- Llama 3.2
 
----
+## Run locally
 
-## How It Works
+1. Install Ollama and download the model:
 
-1. User sends a message.
-2. Message is added to chat history.
-3. Recent messages are retrieved.
-4. System prompt and chat history are sent to the model.
-5. AI generates a response.
-6. Response is stored and displayed.
-
----
-
-## Project Structure
-
-```text
-Mini-Chatbot-Python/
-│
-├── chatbot.py
-├── requirements.txt
-├── README.md
-└── .gitignore
+```bash
+ollama pull llama3.2
 ```
 
----
+2. Create and activate a virtual environment:
 
-## Core Concepts Demonstrated
-
-### Conversation History
-
-The chatbot stores recent messages and sends them with each request to maintain context.
-
-### System Prompt
-
-A system prompt defines the chatbot's behavior and response style.
-
-### LLM Parameters
-
-The project supports common generation parameters such as:
-
-- Temperature
-- Max Tokens
-- Top-P
-- Frequency Penalty
-- Presence Penalty
-
-### Context Management
-
-Only recent messages are retained to reduce token usage while preserving conversation quality.
-
----
-
-## Example Workflow
-
-```text
-User: What is Python?
-
-Bot: Python is a high-level programming language...
-
-User: Who created it?
-
-Bot: Guido van Rossum created Python...
+```bash
+python -m venv .venv
+# Windows
+.venv\\Scripts\\activate
+# macOS / Linux
+source .venv/bin/activate
 ```
 
-The chatbot understands that "it" refers to Python because previous messages are included in the conversation history.
+3. Install dependencies:
 
----
+```bash
+pip install fastapi uvicorn openai pydantic
+```
 
-## Future Improvements
+4. Start Ollama, then start the API:
 
-- Web Interface (FastAPI)
-- Long-Term Memory
-- Vector Database Integration
-- RAG Architecture
-- Multiple Model Support
-- Voice Input/Output
-- User Authentication
+```bash
+uvicorn main:app --reload
+```
 
----
+API documentation: `http://127.0.0.1:8000/docs`.
 
-## Learning Outcomes
+## API
 
-This project demonstrates:
+### `POST /chat`
 
-- LLM Integration
-- Prompt Engineering
-- Conversation Management
-- API Communication
-- Python Application Development
+Request:
 
----
+```json
+{
+  "message": "Explain Python lists."
+}
+```
+
+Response:
+
+```json
+{
+  "reply": "..."
+}
+```
+
+## Authentication and security audit
+
+**There is no authentication or authorization in the current source.** The API does not define registration/login routes, password storage, session cookies, JWT issuance/verification, API-key checks, or role-based access control.
+
+The request flow is:
+
+1. FastAPI parses the request body into the Pydantic `ChatRequest` model.
+2. The route appends the user's message to a module-level Python list.
+3. It sends the retained messages to the Ollama-compatible chat completion endpoint.
+4. It appends the assistant response and returns it.
+
+The module-level `messages` list is shared by every caller of this process. It is not private per user, not durable across restarts, and not safe for a multi-user public deployment. The current code also configures permissive CORS (`allow_origins=["*"]`) and has no explicit request length/rate limits.
+
+## Engineering improvements before public deployment
+
+- Replace process-global chat history with per-session storage.
+- Add authentication only if user accounts are needed; enforce authorization on every protected route.
+- Restrict CORS to the actual frontend origin.
+- Add request length limits, rate limiting, timeouts, and safe error handling.
+- Configure the model endpoint through environment variables instead of hard-coding localhost.
+- Add automated API tests.
+- Use a hosted inference endpoint or a separately managed Ollama deployment for cloud hosting.
 
 ## Author
 
-V
+Vishalakshi Amale
